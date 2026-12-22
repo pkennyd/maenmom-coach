@@ -1,0 +1,17 @@
+{
+  "name": "맨몸코치",
+  "short_name": "맨몸코치",
+  "description": "목표에 맞춘 맨몸 운동을 그림·음성 안내·박자 맞춘 음악과 함께 따라 하는 홈트레이닝 앱",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f2ee",
+  "theme_color": "#ff4f2b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

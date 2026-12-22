@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>동작 그림 점검</title>
+<style>
+body{margin:0;font:13px/1.4 -apple-system,sans-serif;background:#f4f1ec;color:#1a1410}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:8px}
+.c{background:#fff;border-radius:10px;padding:4px 6px}
+.c b{display:block;font-size:12px}
+.fig{width:100%;height:auto;display:block;overflow:visible}
+.fig .fs{stroke:#2b221c;stroke-width:9;stroke-linecap:round;fill:none}
+.fig .fs.hl{stroke:#ff4f2b}
+.fig .tr{stroke-width:12}.fig .tr.wide{stroke-width:17}
+.fig .ft{stroke-width:6}.fig .sl{stroke-width:8}
+.fig .far{opacity:.42}
+.fig .fh{fill:#2b221c}
+.fig .glc{fill:#ff4f2b}
+.fig .fg{stroke:#cfc6bb;stroke-width:2}
+.fig .fsd{fill:#000;opacity:.08}
+.fig .fp{fill:#c9bfb2}
+</style></head><body>
+<div class="g" id="g"></div>
+<script src="../js/figure.js"></script>
+<script src="../js/data.js"></script>
+<script>
+{
+  const g = document.getElementById('g');
+  const mode = location.hash.slice(1);
+  DB.EX.forEach(ex => {
+    const an = ex.an;
+    const frames = mode === 'all' ? an.k.map((_, i) => i) : [null];
+    frames.forEach(fi => {
+      const d = document.createElement('div'); d.className = 'c';
+      d.innerHTML = `<b>${ex.id}${fi != null ? ' #' + fi : ''}</b><div class="h"></div>`;
+      g.appendChild(d);
+      const h = d.querySelector('.h');
+      if (fi != null) { h.innerHTML = Fig.svg(ex, { pose: an.k[fi] }); }
+      else { const m = Fig.mount(h, ex); m.play(ex.tp * Fig.repsPerCycle(ex)); }
+    });
+  });
+}
+</script></body></html>
