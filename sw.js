@@ -1,7 +1,7 @@
 /* 맨몸코치 — 오프라인 캐시. 배포할 때마다 VERSION을 올린다.
    앱 파일: 네트워크 먼저(새 버전 반영), 안 되면 캐시.
    음성·사진(voice/, img/): 캐시 먼저(한 번 받으면 기기에 두고 쓴다). 음성을 다시 만들면 MEDIA 이름을 바꾼다. */
-const VERSION = 'mmc-v3';
+const VERSION = 'mmc-v4';
 const MEDIA = 'mmc-media-v1';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',

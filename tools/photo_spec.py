@@ -26,13 +26,16 @@ VIEW = {
 }
 MAN = ("The same athletic Korean man in his early 30s: lean muscular build with clearly defined muscles, short black hair, shirtless, "
        "plain matte black athletic shorts, barefoot, no earphones, no accessories, no tattoos. His face is turned away or in soft shadow, no detailed facial features. ")
+SHORT = "very short fitted black running shorts that end high at the top of the thighs, so the thighs are fully visible"
 STYLE = ("Photorealistic fitness instruction photograph with real human skin texture and correct anatomy (exactly two arms, two legs, five fingers). "
          "Plain seamless light gray studio background and light gray floor, soft even studio lighting. "
          "Zoomed out so his entire body, including outstretched hands and feet, fits inside {each} with generous empty margin on all sides. ")
 SAME = "Every panel uses exactly the same camera angle, camera height, distance and framing; only his body position changes. "
-def HL(m):
-    return (f"The working muscles ({m}) are tinted with a semi-transparent glowing red overlay like an anatomy training app; "
-            "all other body parts keep natural skin tone. No text, no labels, no arrows, no numbers, no watermark.")
+def HL(m, no=None):
+    t = (f"The working muscles ({m}) are tinted with a semi-transparent glowing red overlay like an anatomy training app; "
+         "all other body parts keep natural skin tone. ")
+    if no: t += f"Red appears ONLY on those muscles; the {no} stay natural skin color with no red. "
+    return t + "No text, no labels, no arrows, no numbers, no watermark."
 
 CHAIR = "a sturdy plain wooden chair without armrests"
 S = {
@@ -262,6 +265,46 @@ S = {
 # squat은 시험 이미지(test/t_squat.png) 사용
 S['squat'] = dict(L='h2', V='side', ex='bodyweight squat', M='front of the thighs (quadriceps) and buttocks (gluteus maximus)', cam='hip', P=["standing tall", "bottom of the squat"], map=[[0,0],[1,0]], done='test/t_squat.png')
 
+# ── 2차 수정(12/22): 하체 동작은 짧은 반바지로 허벅지가 보이게, 붉은 표시 위치를 못 박음 / 앱 설명(st)과 자세 맞춤 ──
+LEGS_NO = "knees, shins, calves and abdomen"
+QG = "front of the thighs (quadriceps, between hip and knee) and the buttocks (gluteus maximus, glowing red through the shorts)"
+S['squat'] = dict(L='h2', V='side', ex='bodyweight squat', short=True, M=QG, no=LEGS_NO, cam='hip',
+   P=["standing tall, feet shoulder-width apart with toes turned slightly out, arms relaxed at his sides",
+      "bottom of the squat: hips pushed back and down until the thighs are parallel to the floor, knees tracking over the toes, chest up, back straight, heels flat, arms extended straight forward at shoulder height"],
+   map=[[0,0],[1,0]])
+for k in ['reverse-lunge', 'split-squat', 'bulgarian', 'chair-squat', 'wall-sit']:
+    S[k].update(short=True, M=QG, no=LEGS_NO)
+S['jump-squat'].update(short=True, M=QG.replace(" and the buttocks", ", the buttocks") + " and the calves", no="knees, shins and abdomen")
+S['sumo-squat'].update(short=True, M="inner thighs (adductors), front of the thighs (quadriceps) and the buttocks (glowing red through the shorts)", no=LEGS_NO)
+S['side-lunge'].update(short=True, M="inner thighs (adductors) and front of the thighs of the bent leg, and the buttocks (glowing red through the shorts)", no=LEGS_NO)
+S['glute-bridge'].update(short=True, M="buttocks (gluteus maximus, glowing red through the shorts) and the back of the thighs (hamstrings)", no="abdomen, chest, knees and shins",
+   P=["lying on his back with his hips resting ON the floor, knees bent, feet flat on the floor hip-width apart close to the buttocks, arms along his sides, palms down",
+      "pushing through the heels with hips lifted high so shoulders, hips and knees form one straight line, feet flat, arms along his sides pressing the floor"])
+S['good-morning'].update(short=True, M="back of the thighs (hamstrings), buttocks (glowing red through the shorts) and lower back muscles", no="abdomen, chest, knees and shins",
+   P=["standing tall, feet hip-width apart, both hands crossed flat on his chest, knees soft",
+      "hinged forward at the hips with a long flat back, torso nearly parallel to the floor, hips pushed back, knees slightly bent, hands crossed on his chest"])
+S['ham-stretch'].update(short=True, M="back of the thighs (hamstrings) and calves", no="abdomen, chest and front of the thighs",
+   P=["standing forward fold seen from the side: both feet side by side hip-width apart flat on the floor (exactly two legs), knees slightly bent, hips pushed back, upper body folded forward and down over the legs with a long back, both hands reaching down to the shins"])
+S['quad-stretch'].update(short=True, prop='a plain light gray wall in front of him', M="front of the thigh (quadriceps) of the bent leg and the front of the hip", no="abdomen, chest, calves and the standing leg",
+   P=["standing tall on his left leg with his left hand resting on the wall for balance, his right hand holding his right ankle behind him so the right heel is pulled up to the buttocks, right knee bent and pointing straight DOWN to the floor next to the left knee, hips pushed slightly forward"])
+S['knee-plank'].update(P=["forearm plank on the knees, exactly two legs: both forearms on the floor with elbows directly under the shoulders, both knees resting on the floor behind him, both lower legs raised with ankles crossed, body in one straight line from head to knees"])
+S['knees-chest'].update(P=["lying on his back with his head on the floor, BOTH knees pulled in to his chest at the same time and both feet off the floor, both arms wrapped around both shins hugging them"])
+S['chair-dip'].update(P=["sitting position IN FRONT of the chair, not on it: both hands on the front edge of the chair seat behind him with fingers pointing forward, arms straight, hips just in front of the seat and off the chair, knees bent 90 degrees with feet flat on the floor",
+      "same position with elbows bent about 90 degrees pointing straight back, hips lowered toward the floor in front of the chair, knees bent 90 degrees, feet flat, chest up"])
+S['wall-pushup'].update(P=["standing about one and a half steps away from the wall, both palms flat on the wall at shoulder height slightly wider than the shoulders, arms straight, body leaning in one straight line from head to heels",
+      "the hands stay at exactly the same place on the wall at shoulder height, elbows bent so the chest comes close to the wall, body still in one straight line, feet in the same place"])
+S['bicycle'].update(P=["lying on his back with fingertips beside his ears, shoulders and both feet lifted off the floor, LEFT knee pulled in toward the chest while the torso twists so the RIGHT elbow moves toward the left knee, right leg extended straight just above the floor",
+      "lying on his back with fingertips beside his ears, shoulders and both feet lifted off the floor, RIGHT knee pulled in toward the chest while the torso twists so the LEFT elbow moves toward the right knee, left leg extended straight just above the floor"])
+S['dead-bug'].update(P=["START position: lying on his back, BOTH arms pointing straight up at the ceiling, BOTH hips and knees bent 90 degrees with shins parallel to the floor (tabletop), lower back pressed to the floor",
+      "the arm nearest the camera is lowered straight back overhead to just above the floor while the leg farthest from the camera extends straight out just above the floor; the other arm still points up and the other knee stays bent at 90 degrees",
+      "the arm farthest from the camera is lowered straight back overhead to just above the floor while the leg nearest the camera extends straight out just above the floor; the other arm still points up and the other knee stays bent at 90 degrees"])
+S['crunch'].update(P=["lying on his back, knees bent, feet flat, fingertips lightly beside his ears, elbows out, face pointing up at the ceiling",
+      "same position with the head, shoulders and upper back curled straight up and forward off the floor toward the knees, no twisting, lower back stays on the floor, fingertips beside the ears"])
+# 두 번 다시 만들어도 두 칸이 거의 같아 정지 사진 한 장으로
+S['bicycle'].update(map=[[0,0],[0,0],[0,0]])
+S['knee-plank'].update(P=["a beginner plank on the KNEES: he is kneeling, both knees and both shins resting flat on the floor with the tops of the feet on the floor, both forearms on the floor with elbows directly under the shoulders, hips lowered so the body forms one straight line from the head to the knees; the legs are bent at the knees, NOT straight, and he is NOT on his toes"])
+S['side-plank'].update(P=["side plank on his right FOREARM with the body facing the camera: right elbow directly under the right shoulder and the forearm flat on the floor, legs straight and feet stacked, hips lifted so the body is one straight line from head to feet, left hand resting on the left hip"])
+
 CAM = {'waist': "camera at waist height", 'hip': "camera at hip height", 'knee': "camera at knee height", 'low': "camera low near floor level"}
 
 def prompt(i, d):
@@ -273,7 +316,7 @@ def prompt(i, d):
         parts.append(f"{lay} of one man doing the {d['ex']} exercise, {VIEW[d['V']]}, {CAM[d['cam']]}. ")
     else:
         parts.append(f"{lay}, showing the phases of one {d['ex']} exercise performed by the same man, {VIEW[d['V']]}, {CAM[d['cam']]}. ")
-    parts.append(MAN)
+    parts.append(MAN.replace("plain matte black athletic shorts", SHORT) if d.get('short') else MAN)
     if d.get('prop'): parts.append(f"Prop: {d['prop']}. ")
     if n == 1:
         parts.append(f"Pose: {d['P'][0]}. ")
@@ -282,7 +325,7 @@ def prompt(i, d):
             parts.append(f"{pos[k]}: {p}. ")
         parts.append(SAME)
     parts.append(STYLE.format(each=each))
-    parts.append(HL(d['M']))
+    parts.append(HL(d['M'], d.get('no')))
     return ''.join(parts)
 
 if __name__ == '__main__':

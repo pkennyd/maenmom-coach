@@ -176,19 +176,37 @@ def process(eid, d, idx):
     W0 = min(p.size[0] for p in panels); H0 = min(p.size[1] for p in panels)
     panels = [p.resize((W0, H0), Image.LANCZOS) if p.size != (W0, H0) else p for p in panels]
     # 같은 동작의 프레임끼리 발(바닥 닿는 곳) 위치를 가로로 맞춘다(최대 패널 폭의 12%)
+    fillL = fillR = 0
     if len(panels) > 1 and not d.get('noalign'):
         ax = [anchor_x(p) for p in panels]
         if all(v is not None for v in ax):
             tgt = float(np.median(ax))
-            panels = [shift_x(p, int(round(max(-0.12 * W0, min(0.12 * W0, tgt - v))))) for p, v in zip(panels, ax)]
+            dxs = [int(round(max(-0.12 * W0, min(0.12 * W0, tgt - v)))) for v in ax]
+            panels = [shift_x(p, dx) for p, dx in zip(panels, dxs)]
+            fillL = max([dx for dx in dxs if dx > 0] + [0]); fillR = max([-dx for dx in dxs if dx < 0] + [0])
     boxes = [person_box(p) for p in panels]
     ub = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+    # 사진은 칸 안에서만 자른다(늘려 채우지 않음): 사람 범위 + 여백, 맞추느라 채운 띠는 뺀다
+    bw, bh = ub[2] - ub[0], ub[3] - ub[1]; mg = int(max(bw, bh) * 0.07)
+    cx0 = max(fillL + 2, ub[0] - mg); cx1 = min(W0 - fillR - 2, ub[2] + mg)
+    cy0 = max(0, ub[1] - mg); cy1 = min(H0, ub[3] + int(mg * 0.8))
+    # 너무 길쭉하면(서 있는 사람) 칸 안에서 가로를 넓혀 최소 3:4, 너무 납작하면 세로를 넓혀 최대 2:1
+    lo, hi = fillL + 2, W0 - fillR - 2
+    w, h = cx1 - cx0, cy1 - cy0
+    if w < h * 0.75:
+        need = min(hi - lo, int(h * 0.75)); c = (cx0 + cx1) // 2
+        cx0 = max(lo, min(c - need // 2, hi - need)); cx1 = cx0 + need
+    elif w > h * 2:
+        need = min(H0, int(w / 2)); c = (cy0 + cy1) // 2
+        cy0 = max(0, min(c - need // 2, H0 - need)); cy1 = cy0 + need
     for old in OUT.glob(f"{eid}-*.webp"):
         old.unlink()
     files = []
     frames = []
     for k, p in enumerate(panels):
-        f = crop43(p, ub, W0, H0).resize((1024, 768), Image.LANCZOS)
+        f = p.crop((cx0, cy0, cx1, cy1))
+        sc = min(1.0, 1024 / max(f.size))
+        if sc < 1: f = f.resize((round(f.size[0] * sc), round(f.size[1] * sc)), Image.LANCZOS)
         frames.append(f)
         tmp = OUT / f"{eid}-{k}.webp"
         f.save(tmp, "WEBP", quality=80, method=6)
@@ -196,25 +214,42 @@ def process(eid, d, idx):
     an = ANIM[eid]
     tk = an['th'] if an['th'] is not None else (1 if an['nk'] > 1 else 0)
     tf = d['map'][min(tk, len(d['map']) - 1)]
-    t = frames[tf[0]].resize((320, 240), Image.LANCZOS)
+    # 목록용 작은 사진은 4:3(모자란 쪽은 배경색으로 채움)
+    t = crop43(panels[tf[0]], ub, W0, H0).resize((320, 240), Image.LANCZOS)
     if tf[1]: t = t.transpose(Image.FLIP_LEFT_RIGHT)
     tmp = OUT / f"{eid}-t.webp"; t.save(tmp, "WEBP", quality=72, method=6)
     tn = f"{eid}-t-{h8(tmp)}.webp"; tmp.rename(OUT / tn)
     idx[eid] = {"f": files, "t": tn, "map": d['map']}
     return frames
 
+TXT = {}
+try:
+    import subprocess
+    _o = subprocess.run(["node", "-e", "global.window=global;require(process.argv[1]);const o={};DB.EX.forEach(e=>o[e.id]={n:e.n,m:e.m,st:e.st});process.stdout.write(JSON.stringify(o))", str(ROOT / "js" / "data.js")], capture_output=True)
+    TXT = json.loads(_o.stdout.decode("utf-8"))
+except Exception:
+    TXT = {}
+
 def sheet(all_frames):
-    """검수용: 동작마다 한 줄(프레임들)."""
+    """검수용: 동작마다 한 줄(프레임들) + 이름·주 근육·방법 앞부분."""
     rows = [(k, v) for k, v in all_frames.items() if v]
-    cw, ch = 240, 180
-    W = cw * 4 + 180; H = ch * len(rows)
+    cw, ch, tw = 240, 180, 260
+    W = cw * 4 + tw; H = ch * len(rows)
     im = Image.new("RGB", (W, H), "white"); dr = ImageDraw.Draw(im)
-    try: font = ImageFont.truetype("malgun.ttf", 16)
-    except Exception: font = None
+    try: font = ImageFont.truetype("malgun.ttf", 15); small = ImageFont.truetype("malgun.ttf", 12)
+    except Exception: font = small = None
+    import textwrap
     for r, (k, fr) in enumerate(rows):
-        dr.text((6, r * ch + 8), k, fill="black", font=font)
+        t = TXT.get(k, {})
+        dr.text((6, r * ch + 6), f"{k} {t.get('n', '')}", fill="black", font=font)
+        dr.text((6, r * ch + 28), "근육: " + t.get('m', ''), fill=(200, 40, 30), font=small)
+        y = r * ch + 48
+        for line in textwrap.wrap(" ".join(t.get('st', [])[:2]), 21)[:8]:
+            dr.text((6, y), line, fill=(60, 60, 60), font=small); y += 15
+        dr.line([(0, r * ch), (W, r * ch)], fill=(220, 220, 220))
         for i, f in enumerate(fr[:4]):
-            im.paste(f.resize((cw, ch)), (180 + i * cw, r * ch))
+            g = f.copy(); g.thumbnail((cw, ch))
+            im.paste(g, (tw + i * cw + (cw - g.size[0]) // 2, r * ch + (ch - g.size[1]) // 2))
     return im
 
 def main():
