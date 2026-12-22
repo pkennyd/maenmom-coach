@@ -170,8 +170,17 @@
       if (!s) return;
       // 오디오 시계가 멈추면(전화·잠금 등) 일시정지로 돌린다
       if (this.useAudio && Snd.ctx && Snd.ctx.state !== 'running') {
-        if (!this.stallSince) this.stallSince = performance.now();
-        if (performance.now() - this.stallSince > 1200) { this.stallSince = 0; this.pause(true); }
+        if (!this.stallSince) { this.stallSince = performance.now(); this.stallEl = Snd.ctx.currentTime - this.t0; try { Snd.ctx.resume(); } catch (e) { } }
+        if (performance.now() - this.stallSince > 1200) {
+          this.stallSince = 0;
+          if (document.visibilityState === 'hidden') this.pause(true);
+          else {
+            // 화면은 켜져 있는데 오디오만 멈췄으면 기기 시계로 바꿔 계속 진행(음악·신호음은 빠지고 음성은 계속)
+            const el = this.stallEl || 0;
+            this.useAudio = false; Music.stop();
+            this.t0 = performance.now() / 1000 - el;
+          }
+        }
         return;
       }
       this.stallSince = 0;

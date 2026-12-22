@@ -1,5 +1,5 @@
 /* 맨몸코치 — 오프라인 캐시. 배포할 때마다 VERSION을 올린다. */
-const VERSION = 'mmc-v1';
+const VERSION = 'mmc-v2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/figure.js', 'js/data.js', 'js/audio.js', 'js/plan.js', 'js/player.js', 'js/app.js',
@@ -15,9 +15,10 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (req.headers.has('range')) return;
   e.respondWith(
     fetch(req).then(res => {
-      if (res && res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
+      if (res && res.status === 200 && res.type === 'basic') { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
       return res;
     }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('index.html')))
   );
