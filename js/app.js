@@ -46,7 +46,7 @@
     v: 1, onboarded: false, hideInstall: false,
     profile: { goal: 'health', exp: 1, push: 1, focus: ['full'], days: [1, 3, 5], minutes: 20, noJump: true, pain: [], equip: { chair: true, wall: true }, sex: '', age: '', height: '', weight: '', target: '' },
     level: 2, plan: { start: null, bump: {}, mins: {} }, history: [], swaps: {}, routines: [], weights: [],
-    settings: { voice: true, voiceURI: '', rate: 1, detail: 'normal', count: true, beeps: true, music: true, musicVol: 0.6, style: 'drive', prep: 10, restScale: 1 }
+    settings: { voice: true, vid: 'injoon', voiceURI: '', rate: 1, detail: 'normal', count: true, beeps: true, music: true, musicVol: 0.6, style: 'drive', prep: 10, restScale: 1 }
   });
   function merge(a, b) {
     for (const k in b) {
@@ -83,8 +83,9 @@
   function mountFigs(root) {
     root.querySelectorAll('[data-fig]').forEach(h => {
       const ex = byId[h.dataset.fig]; if (!ex) return;
-      if (h.dataset.anim) { const m = Fig.mount(h, ex); m.play(ex.tp * Fig.repsPerCycle(ex) * (ex.md === 't' && ex.tp >= 4 ? 1 : 1)); live.set(h, m); }
-      else h.innerHTML = Fig.svg(ex);
+      const ph = Photos.has(ex.id);
+      if (h.dataset.anim) { const m = (ph ? Photos : Fig).mount(h, ex); m.play(ex.tp * Fig.repsPerCycle(ex)); live.set(h, m); }
+      else h.innerHTML = ph ? Photos.html(ex) : Fig.svg(ex);
     });
   }
   function stopFigs(root) { live.forEach((m, h) => { if (!root || root.contains(h)) { m.stop(); live.delete(h); } }); }
@@ -265,7 +266,9 @@
   const sw = (on, a, extra) => `<button class="sw ${on ? 'on' : ''}" data-a="${a}" ${extra || ''} role="switch" aria-checked="${on ? 'true' : 'false'}"></button>`;
   function vMe() {
     const p = st.profile, s = st.settings, G = Plan.GOALS[p.goal];
-    const voices = Voice.load();
+    const voices = Voice.load_tts();
+    const nat = s.vid !== 'device';
+    const vsel = `<select id="voicesel" aria-label="목소리">${Voice.VOICES.filter(v => v.id !== 'device').map(v => `<option value="${v.id}" ${s.vid === v.id ? 'selected' : ''}>${esc(v.n)}</option>`).join('')}${voices.length ? voices.map(v => `<option value="dev:${esc(v.voiceURI)}" ${!nat && Voice.voice && Voice.voice.voiceURI === v.voiceURI ? 'selected' : ''}>기기: ${esc(v.name)}</option>`).join('') : `<option value="dev:" ${!nat ? 'selected' : ''}>기기 기본 음성</option>`}</select>`;
     let h = `<div class="top"><div><small>운동 설계·코칭 설정</small><h1>나</h1></div></div>`;
     h += `<div class="set">
       <div class="it"><span>목표<small>${esc(G.n)}</small></span><button class="btn sm ghost" data-a="editProfile">설계 바꾸기</button></div>
@@ -276,8 +279,8 @@
     </div>`;
     h += `<div class="sec"><h2>음성 코치</h2><a href="#" data-a="testVoice">들어 보기</a></div><div class="set">
       <div class="it"><span>음성 안내</span>${sw(s.voice, 'tg', 'data-k="voice"')}</div>
-      <div class="it"><span>목소리</span>${voices.length ? `<select id="voicesel" aria-label="목소리">${voices.map(v => `<option value="${esc(v.voiceURI)}" ${Voice.voice && Voice.voice.voiceURI === v.voiceURI ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>` : '<small class="mut">기기 기본 한국어</small>'}</div>
-      <div class="it"><span>말 빠르기<small>${s.rate.toFixed(2)}배</small></span><input id="rate" type="range" min="0.8" max="1.3" step="0.05" value="${s.rate}" aria-label="말 빠르기"></div>
+      <div class="it"><span>목소리<small>${nat ? '미리 녹음한 자연스러운 음성' : '기기에 들어 있는 음성'}</small></span>${vsel}</div>
+      ${nat ? '' : `<div class="it"><span>말 빠르기<small>${s.rate.toFixed(2)}배</small></span><input id="rate" type="range" min="0.8" max="1.3" step="0.05" value="${s.rate}" aria-label="말 빠르기"></div>`}
       <div class="it"><span>안내 자세히</span><span class="seg3">${[['brief', '간단'], ['normal', '보통'], ['detail', '자세히']].map(([k, n]) => `<button class="${s.detail === k ? 'on' : ''}" data-a="setDetail" data-v="${k}">${n}</button>`).join('')}</span></div>
       <div class="it"><span>횟수 소리 내어 세기</span>${sw(s.count, 'tg', 'data-k="count"')}</div>
       <div class="it"><span>3·2·1 신호음</span>${sw(s.beeps, 'tg', 'data-k="beeps"')}</div>
@@ -319,6 +322,7 @@
     document.body.appendChild(el);
     const sh = { el, kind, args };
     sheets.push(sh); drawSheet(sh);
+    if (kind === 'preview' && args.S) setTimeout(() => prefetchVoice(args.S), 400);
     return sh;
   }
   function drawSheet(sh) {
@@ -440,7 +444,7 @@
     stopFigs(o.el);
     let h = '', ok = true, next = '다음';
     if (step.k === 'welcome') {
-      h = `<div class="welcome"><div class="wf" data-fig="squat" data-anim="1"></div><h1>맨몸코치</h1><p class="mut">도구 없이 집에서. 목표에 맞춘 맨몸 운동을 그림과 음성 안내, 박자에 맞춘 음악과 함께 따라 해요.</p><p class="small mut">몇 가지 질문에 답하면 4주 플랜을 만들어 드려요. 1분이면 끝나요.</p></div>`;
+      h = `<div class="welcome"><div class="wf" data-fig="squat" data-anim="1"></div><h1>맨몸코치</h1><p class="mut">도구 없이 집에서. 목표에 맞춘 맨몸 운동을 실사 동작 사진과 음성 안내, 박자에 맞춘 음악과 함께 따라 해요.</p><p class="small mut">몇 가지 질문에 답하면 4주 플랜을 만들어 드려요. 1분이면 끝나요.</p></div>`;
       next = '시작하기';
     } else if (step.k === 'goal') {
       h = `<div class="opts">${Object.entries(Plan.GOALS).map(([k, g]) => opt(d.goal === k, 'obGoal', k, g.n, g.d, GOAL_FIG[k])).join('')}</div>`;
@@ -527,8 +531,10 @@
       <div class="paux"><button id="pez" data-a="plSwap" data-d="-1">${I('down')}쉽게</button><button id="padd" data-a="plAdd">${I('add10')}10초</button><button data-a="plInfo">${I('info')}설명</button><button id="phd" data-a="plSwap" data-d="1">${I('up')}어렵게</button></div>
       <div class="pov" id="pov" hidden><h2 id="povt">일시정지</h2><p id="povs" class="small" style="opacity:.85"></p><button class="btn white" data-a="plToggle">${I('play')}계속하기</button><button class="btn ghost" style="background:rgba(255,255,255,.14);color:#fff" data-a="plInfo">동작 설명 보기</button><button class="btn ghost" style="background:none;color:#fff" data-a="plEnd">운동 끝내기</button></div>`;
     document.body.appendChild(el);
-    const p = new Player(S, st, { onStep: plStep, onPause: plPause, onDone: plDone, onTotal: pp => { if (PL) PL.total = pp.steps.reduce((a, x) => a + x.d, 0); } });
+    const p = new Player(S, st, { onStep: plStep, onPause: plPause, onDone: plDone, onTotal: pp => { if (PL) PL.total = pp.steps.reduce((a, x) => a + x.d, 0); },
+      onLoading: (on, a, b) => { if (!PL || !on) return; $('#pphase', PL.el).textContent = '준비'; $('#pname', PL.el).textContent = '음성 준비 중…'; $('#psub', PL.el).textContent = b ? `${a} / ${b}` : ''; } });
     PL = { p, el, S, fig: null, figKey: '', total: p.steps.reduce((a, s) => a + s.d, 0), raf: 0 };
+    Photos.preload(p.steps.filter(x => x.id).map(x => x.id));
     p.start();
     const loop = () => { if (!PL) return; plFrame(); PL.raf = requestAnimationFrame(loop); };
     PL.raf = requestAnimationFrame(loop);
@@ -561,7 +567,7 @@
     const key = s.id + (s.side === 'R' ? ':R' : '');
     if (ex && key !== PL.figKey) {
       PL.figKey = key;
-      PL.fig = Fig.mount($('#pfig', el), ex, { mirror: s.side === 'R' });
+      PL.fig = (Photos.has(ex.id) ? Photos : Fig).mount($('#pfig', el), ex, { mirror: s.side === 'R' });
     }
     // 요령
     $('#pcue', el).textContent = !ex ? '' : s.k === 'work' ? (s.seg === 'cool' ? ex.k : ex.cu.slice(0, 2).join(' · ')) : s.k === 'switch' ? '반대쪽도 같은 방법으로 해요.' : ex.k;
@@ -647,8 +653,7 @@
     detail(d, b) { const fromPl = !!PL; openSheet('detail', { id: d.id, fromPlayer: fromPl }, fromPl); },
     speakEx(d) {
       const ex = byId[d.id];
-      Voice.rate = st.settings.rate; Voice.voiceURI = st.settings.voiceURI; Voice.pick(); Voice.on = true;
-      Voice.say(`${ex.n}. ${ex.b} 방법. ${ex.st.join(' ')} 주의할 점. ${ex.er.join(', ')}. ${ex.br || ''}`);
+      sayNow([PlayerUtil.explainText(ex)]);
     },
     practice(d) { const S = Plan.single(d.id, st); openSheet('preview', { S }); },
     libCat(d) { ui.libCat = d.c; render(); },
@@ -670,9 +675,8 @@
     setRest(d) { st.settings.restScale = Number(d.v); save(); render(); },
     clearSwaps() { st.swaps = {}; save(); render(); toast('원래 동작으로 되돌렸어요'); },
     testVoice() {
-      Voice.on = true; Voice.rate = st.settings.rate; Voice.voiceURI = st.settings.voiceURI; Voice.pick();
       if (!Voice.ok()) { toast('이 기기에서는 음성 안내를 쓸 수 없어요'); return; }
-      Voice.say('스쿼트, 12회. 엉덩이를 뒤로 빼며 의자에 앉듯 내려가세요. 하나, 둘, 셋.');
+      sayNow(['목소리를 확인해요. 스쿼트, 12회. 하나, 둘, 셋.']);
     },
     testMusic() {
       const s = st.settings;
@@ -799,6 +803,19 @@
       save(); while (sheets.length) closeSheet(); tab = 'today'; render(); toast(msg);
     }
   };
+  // 버튼을 눌렀을 때 바로 말하기(자연 음성은 파일을 불러온 뒤 재생)
+  function sayNow(segs) {
+    Voice.on = true; Voice.rate = st.settings.rate; Voice.voiceURI = st.settings.voiceURI; Voice.pick();
+    Snd.ensure(); Snd.unlock(); Voice.unlock(); Voice.stop();
+    if (Voice.vid === 'device') { Voice.say(segs); return; }
+    let shown = false; const tm = setTimeout(() => { shown = true; toast('음성을 불러오는 중이에요'); }, 500);
+    Voice.preload(segs, 8000).then(() => { clearTimeout(tm); Voice.say(segs); });
+  }
+  // 미리보기를 여는 동안 그 운동의 음성을 미리 받아 둔다
+  function prefetchVoice(S) {
+    if (!st.settings.voice || Voice.vid === 'device') return;
+    try { const p = new Player(JSON.parse(JSON.stringify(S)), st, {}); Voice.loadMan().then(() => Voice.preload(p.allSegs())); } catch (e) { }
+  }
   function ro(w) { const c = w.charCodeAt(w.length - 1); if (c < 0xac00 || c > 0xd7a3) return w + '(으)로'; const j = (c - 0xac00) % 28; return w + (j === 0 || j === 8 ? '로' : '으로'); }
   function newItem(id) { const ex = byId[id]; return { id, md: ex.md === 'r' && ex.c !== 'cardio' ? 'r' : 't', v: ex.md === 'r' && ex.c !== 'cardio' ? 10 : 30 }; }
   function keepName(sh) { const n = $('#rname', sh.el); if (n) sh.args.R.name = n.value; }
@@ -816,15 +833,23 @@
     if (e.target.id === 'mvol') { st.settings.musicVol = Number(e.target.value); Snd.setVol(st.settings.musicVol); save(); }
   });
   document.addEventListener('change', e => {
-    if (e.target.id === 'voicesel') { st.settings.voiceURI = e.target.value; Voice.voiceURI = e.target.value; Voice.pick(); save(); }
+    if (e.target.id === 'voicesel') {
+      const v = e.target.value;
+      if (v.startsWith('dev:')) { st.settings.vid = 'device'; st.settings.voiceURI = v.slice(4); Voice.voiceURI = st.settings.voiceURI; Voice.pick(); }
+      else st.settings.vid = v;
+      Voice.setVoice(st.settings.vid); save(); render();
+    }
     if (e.target.id === 'rate') render();
   });
   window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (t && t !== tab && ['today', 'plan', 'library', 'history', 'me'].includes(t)) { tab = t; render(); } });
 
   // ───────── 시작 ─────────
-  Voice.init();
-  render();
-  if (!st.onboarded) openOnboarding(false);
+  Voice.init(st.settings.vid || 'injoon');
+  // 사진 목록을 먼저 받고(늦으면 그림으로 시작했다가 받은 뒤 다시 그림)
+  let booted = false;
+  const boot = () => { if (booted) return; booted = true; render(); if (!st.onboarded) openOnboarding(false); };
+  Photos.load().then(m => { if (booted && m) { render(); sheets.forEach(drawSheet); if (ob) drawOb(); } else boot(); });
+  setTimeout(boot, 1500);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
   window.__mmc = { get st() { return st; }, get PL() { return PL; }, ACT };
 })();
